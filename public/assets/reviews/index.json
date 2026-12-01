@@ -472,5 +472,11 @@
     "weekday": "星期一",
     "title": "2026-11-30 星期一",
     "file": "assets/reviews/2026-11-30.html"
+  },
+  {
+    "date": "2026-12-01",
+    "weekday": "星期二",
+    "title": "2026-12-01 星期二",
+    "file": "assets/reviews/2026-12-01.html"
   }
 ]
