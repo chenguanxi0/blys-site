@@ -526,5 +526,17 @@
     "weekday": "星期五",
     "title": "2026-12-11 星期五",
     "file": "assets/reviews/2026-12-11.html"
+  },
+  {
+    "date": "2026-12-14",
+    "weekday": "星期一",
+    "title": "2026-12-14 星期一",
+    "file": "assets/reviews/2026-12-14.html"
+  },
+  {
+    "date": "2026-12-15",
+    "weekday": "星期二",
+    "title": "2026-12-15 星期二",
+    "file": "assets/reviews/2026-12-15.html"
   }
 ]
