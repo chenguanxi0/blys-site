@@ -3,6 +3,7 @@
 // 避免浏览器直连 *.supabase.co 因网络线路波动而误判为未登录。
 
 const SUPABASE_ORIGIN = "https://ojioiglffglyuellvcex.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_rGCr3ILVWQpvpURhctuYQg_K_jC-WHV";
 const API_PREFIX = "/api/supabase";
 const ALLOWED_PREFIXES = ["/rest/v1/rpc/", "/functions/v1/"];
 
@@ -18,6 +19,46 @@ function jsonError(message, status) {
       "cache-control": "no-store",
     },
   });
+}
+
+async function ideasRpc(name, params) {
+  return fetch(SUPABASE_ORIGIN + "/rest/v1/rpc/" + name, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      apikey: SUPABASE_PUBLISHABLE_KEY,
+      authorization: "Bearer " + SUPABASE_PUBLISHABLE_KEY,
+    },
+    body: JSON.stringify(params),
+  });
+}
+
+async function memberDailyIdeas(request) {
+  if (request.method !== "POST") return jsonError("请求方式不支持", 405);
+  try {
+    const body = await request.json();
+    const token = typeof body.p_token === "string" ? body.p_token.trim() : "";
+    if (!token) return jsonError("请先登录", 401);
+    const profileResponse = await ideasRpc("get_profile", { p_token: token });
+    if (!profileResponse.ok) return jsonError("暂时无法验证会员身份", 502);
+    const profile = await profileResponse.json();
+    if (!profile.ok) return jsonError("请先登录", 401);
+    const owner = ["491788533@qq.com", "491788533@gmail.com"].includes(String(profile.email || "").toLowerCase());
+    const vip = profile.vip_expire && Date.parse(profile.vip_expire) > Date.now();
+    if (!profile.is_admin && !owner && !vip) return jsonError("需要开通会员", 403);
+
+    let response = await ideasRpc("list_daily_ideas_member", { p_token: token });
+    if (response.status === 404) {
+      const error = await response.clone().json().catch(() => ({}));
+      if (error.code === "PGRST202") response = await ideasRpc("list_daily_ideas", {});
+    }
+    return new Response(response.body, {
+      status: response.status,
+      headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+    });
+  } catch (error) {
+    return jsonError("每日思路暂时无法加载", 502);
+  }
 }
 
 async function proxySupabase(request, url) {
@@ -61,6 +102,22 @@ async function proxySupabase(request, url) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    let rpcPath;
+    try {
+      rpcPath = decodeURIComponent(url.pathname).replace(/\/+$/, "");
+    } catch (error) {
+      return jsonError("请求地址无效", 400);
+    }
+    if (url.pathname.startsWith(API_PREFIX) && rpcPath !== url.pathname.replace(/\/+$/, "")) {
+      return jsonError("请求地址无效", 400);
+    }
+    if (rpcPath === API_PREFIX + "/rest/v1/rpc/list_daily_ideas_member") {
+      return memberDailyIdeas(request);
+    }
+    if (rpcPath === API_PREFIX + "/rest/v1/rpc/list_daily_ideas" ||
+        rpcPath === API_PREFIX + "/rest/v1/rpc/get_daily_idea") {
+      return jsonError("请通过会员入口查看每日思路", 403);
+    }
     if (url.pathname === API_PREFIX || url.pathname.startsWith(API_PREFIX + "/")) {
       return proxySupabase(request, url);
     }

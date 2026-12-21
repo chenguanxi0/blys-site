@@ -156,9 +156,7 @@
       }
     }
     function isIdeaAdmin(){
-      let cached = {};
-      try { cached = JSON.parse(localStorage.getItem('blys_user_profile_cache') || '{}') || {}; } catch(e) {}
-      const u = (window.__user && window.__user.loggedIn) ? window.__user : cached;
+      const u = window.__user || {};
       const email = String(u.email || '').trim().toLowerCase();
       return !!((u.loggedIn || email) && (u.isAdmin || u.is_admin || email === '491788533@qq.com' || email === '491788533@gmail.com'));
     }
@@ -176,7 +174,16 @@
       const listBox = document.getElementById('ideasDateList');
       const detail = document.getElementById('ideasDetail');
       try {
-        const d = await sbRpc('list_daily_ideas', {});
+        const user = window.__user || {};
+        if (!user.loggedIn || !(user.isVip || isIdeaAdmin())) {
+          __ideas = [];
+          if (listBox) listBox.innerHTML = '';
+          if (detail) detail.innerHTML = '<div class="idea-empty"><h3>每日思路仅会员可查看</h3><p>请登录并开通会员后查看每日思路。</p>' +
+            (!user.loggedIn ? '<button class="btn btn-primary" type="button" onclick="openAuthModal()">登录</button>' :
+              '<button class="btn btn-primary" type="button" onclick="openRedeemModal()">开通会员</button>') + '</div>';
+          return;
+        }
+        const d = await sbRpc('list_daily_ideas_member', { p_token: user.token });
         if (!d || !d.ok) throw new Error((d && d.msg) || '加载失败');
         __ideas = Array.isArray(d.list) ? d.list : [];
         renderIdeasList();
@@ -230,7 +237,7 @@
       const msg = document.getElementById('ideaSaveMsg');
       if (msg) msg.textContent = '读取中...';
       try {
-        const d = await sbRpc('get_daily_idea', { p_date: date });
+        const d = { ok: true, item: __ideas.find(item => item.idea_date === date) };
         if (d && d.ok && d.item) {
           document.getElementById('ideaTitle').value = d.item.title || '';
           document.getElementById('ideaContent').value = d.item.content || '';
@@ -271,13 +278,10 @@
       const titleInput = document.getElementById('ideaTitle');
       if (dateInput) dateInput.addEventListener('change', loadDailyIdeaForEdit);
       if (titleInput) titleInput.addEventListener('input', () => { titleInput.dataset.autoTitle = ''; });
-      window.addEventListener('blys:user:change', renderIdeaAdmin);
-      if (typeof fetchUser === 'function') {
-        Promise.race([
-          fetchUser(),
-          new Promise(resolve => setTimeout(resolve, 1200))
-        ]).then(() => renderIdeaAdmin()).catch(() => renderIdeaAdmin());
-      }
+      window.addEventListener('blys:user:change', () => {
+        renderIdeaAdmin();
+        loadDailyIdeas();
+      });
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initIdeasPage);
     else initIdeasPage();
