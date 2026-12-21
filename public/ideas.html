@@ -180,7 +180,7 @@
           if (listBox) listBox.innerHTML = '';
           if (detail) detail.innerHTML = '<div class="idea-empty"><h3>每日思路仅会员可查看</h3><p>请登录并开通会员后查看每日思路。</p>' +
             (!user.loggedIn ? '<button class="btn btn-primary" type="button" onclick="openAuthModal()">登录</button>' :
-              '<button class="btn btn-primary" type="button" onclick="openRedeemModal()">开通会员</button>') + '</div>';
+              '<a class="btn btn-primary" href="chat.html#private">私聊开通会员</a>') + '</div>';
           return;
         }
         const d = await sbRpc('list_daily_ideas_member', { p_token: user.token });
